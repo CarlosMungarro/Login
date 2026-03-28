@@ -1,173 +1,303 @@
 package mungarro.carlos.login
 
-import android.R
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import mungarro.carlos.login.PreferenceManager
-
-import mungarro.carlos.login.ui.theme.LoginTheme
+import mungarro.carlos.login.Control.Carrito
+import mungarro.carlos.login.Data.Producto
+import mungarro.carlos.login.ui.theme.Screens.*
 
 class MainActivity : ComponentActivity() {
+
     override fun onCreate(savedInstanceState: Bundle?) {
+
         super.onCreate(savedInstanceState)
 
         val prefs = PreferenceManager(this)
 
         enableEdgeToEdge()
+
         setContent {
 
-            var screenState by remember { mutableStateOf(if (prefs.isLoggedIn())"HOME" else "LOGIN") }
+            var screenState by remember {
+                mutableStateOf(
+                    if (prefs.isLoggedIn()) "HOME"
+                    else "LOGIN"
+                )
+            }
 
-            if (screenState == "LOGIN"){
-                LoginScreen(onLoginClick = {
+            if (screenState == "LOGIN") {
+
+                LoginScreen {
 
                     prefs.saveLoginStatus(true)
+
                     screenState = "HOME"
 
-                })
-            }else{
+                }
 
-                HomeScreen(onLogoutClick = {
+            } else {
+
+                HomeScreen {
 
                     prefs.logout()
+
                     screenState = "LOGIN"
 
-                })
+                }
 
             }
+
         }
+
     }
+
 }
 
+@Composable
+fun HomeScreen(onLogoutClick: () -> Unit) {
 
+    val context = LocalContext.current
+
+    val carritoPrefs = remember {
+        Carrito(context)
+    }
+
+    var pantallaActual by remember {
+        mutableStateOf("PRODUCTOS")
+    }
+
+    var productoSeleccionado by remember {
+        mutableStateOf<Producto?>(null)
+    }
+
+    val carrito = remember {
+        mutableStateListOf<Producto>().apply {
+
+            addAll(
+                carritoPrefs.obtenerCarrito()
+            )
+
+        }
+    }
+
+    Column(
+        modifier = Modifier.fillMaxSize()
+    ) {
+
+        Box(
+            modifier = Modifier.weight(1f)
+        ) {
+
+            when (pantallaActual) {
+
+                "PRODUCTOS" -> ProductosScreen(
+
+                    onCarritoClick = {
+                        pantallaActual = "CARRITO"
+                    },
+
+                    onProductoClick = {
+
+                        productoSeleccionado = it
+
+                        pantallaActual = "DETALLE"
+
+                    },
+
+                    onAgregarClick = {
+
+                        carrito.add(it)
+
+                        carritoPrefs.guardarCarrito(carrito)
+
+                    }
+
+                )
+
+                "DETALLE" -> productoSeleccionado?.let {
+
+                    DetalleProductoScreen(
+
+                        producto = it,
+
+                        onAgregarClick = {
+
+                            carrito.add(it)
+
+                            carritoPrefs.guardarCarrito(carrito)
+
+                        },
+
+                        onVolverClick = {
+
+                            pantallaActual = "PRODUCTOS"
+
+                        }
+
+                    )
+
+                }
+
+                "CARRITO" -> CarritoScreen(
+
+                    lista = carrito,
+
+                    onEliminarClick = { producto ->
+
+                        carrito.remove(producto)
+
+                        carritoPrefs.guardarCarrito(carrito)
+
+                    },
+
+                    onVolverClick = {
+
+                        pantallaActual = "PRODUCTOS"
+
+                    }
+
+                )
+
+            }
+
+        }
+
+        Button(
+            onClick = onLogoutClick,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(8.dp)
+                .navigationBarsPadding()
+        ) {
+
+            Text(" Cerrar sesión")
+
+        }
+
+    }
+
+}
 
 @Composable
 fun LoginScreen(onLoginClick: () -> Unit) {
 
     var email by remember { mutableStateOf("") }
+
     var password by remember { mutableStateOf("") }
-    var errorMessage by remember { mutableStateOf("") }
 
-
+    var errorMessage by remember {
+        mutableStateOf("")
+    }
 
     Column(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(16.dp),
+
         verticalArrangement = Arrangement.Center,
+
         horizontalAlignment = Alignment.CenterHorizontally
+
     ) {
-        Text(text = "Pantalla de Login", style = MaterialTheme.typography.headlineMedium)
+
+        Text(
+            "Login",
+            style = MaterialTheme.typography.headlineMedium
+        )
+
         Spacer(modifier = Modifier.height(16.dp))
-        Button(onClick = {onLoginClick}) {
-            Text("Iniciar Sesión")
-        }
+
         OutlinedTextField(
+
             value = email,
-            onValueChange = { email = it; errorMessage = "" },
-            label = { Text("Correo electrónico") },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true
+
+            onValueChange = {
+
+                email = it
+
+                errorMessage = ""
+
+            },
+
+            label = {
+                Text("Correo")
+            },
+
+            modifier = Modifier.fillMaxWidth()
+
         )
 
         Spacer(modifier = Modifier.height(12.dp))
 
         OutlinedTextField(
+
             value = password,
-            onValueChange = { password = it; errorMessage = "" },
-            label = { Text("Contraseña") },
-            modifier = Modifier.fillMaxWidth(),
-            visualTransformation = PasswordVisualTransformation(),
-            singleLine = true
+
+            onValueChange = {
+
+                password = it
+
+                errorMessage = ""
+
+            },
+
+            label = {
+                Text("Contraseña")
+            },
+
+            modifier = Modifier.fillMaxWidth()
+
         )
 
-        if (errorMessage.isNotEmpty()){
+        Spacer(modifier = Modifier.height(16.dp))
+
+        if (errorMessage.isNotEmpty()) {
 
             Text(
-
-                text = errorMessage,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(top = 8.dp)
+                errorMessage,
+                color = MaterialTheme.colorScheme.error
             )
 
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
         Button(
+
             onClick = {
 
-                if(email == "admin@gmail.com" && password == "1234"){
+                if (email == "admin@gmail.com"
+                    && password == "1234"
+                ) {
+
                     onLoginClick()
 
+                } else {
 
-                }else{
-                    errorMessage = "Credenciales incorrectas. Intenta de nuevo."
+                    errorMessage =
+                        "Credenciales incorrectas"
+
                 }
+
             },
+
             modifier = Modifier.fillMaxWidth()
 
-
         ) {
+
             Text("Entrar")
+
         }
 
-
     }
+
 }
-
-
-@Composable
-fun HomeScreen(onLogoutClick: () -> Unit) {
-    Column(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
-
-    ) {
-
-        Text(text = "¡Bienvenido al Home!", style = MaterialTheme.typography.headlineMedium)
-        Spacer(modifier = Modifier.height(16.dp))
-        Button(onClick = {onLogoutClick()}){
-            Text("Cerrar Sesión")
-        }
-    }
-}
-
-//@Composable
-//fun Greeting(name: String, modifier: Modifier = Modifier) {
-//    Text(
-//        text = "Hello $name!",
-//        modifier = modifier
-//    )
-//}
-//
-//@Preview(showBackground = true)
-//@Composable
-//fun GreetingPreview() {
-//    LoginTheme {
-//        Greeting("Android")
-//    }
-//}
